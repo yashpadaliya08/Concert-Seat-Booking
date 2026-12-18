@@ -1,9 +1,11 @@
 import { SeatStore } from '../domain/seatStore.js';
 import { PaymentService } from './paymentService.js';
+import { SqlitePersistence } from '../persistence/sqliteStore.js';
 
 /**
  * Unified booking facade composing SeatStore (inventory & holds) with
- * PaymentService (idempotent payments, timeouts, refunds & reconciliations).
+ * PaymentService (idempotent payments, timeouts, refunds & reconciliations),
+ * plus optional SQLite persistence when `dbPath` is provided.
  */
 export class BookingService {
   constructor(options = {}) {
@@ -12,6 +14,11 @@ export class BookingService {
       ...options,
       seatStore: this.seatStore,
     });
+    this.persistence = options.dbPath ? new SqlitePersistence(options.dbPath) : null;
+    if (this.persistence) {
+      this.persistence.loadInto(this.seatStore, this.paymentService);
+      this.persistence.attach(this.seatStore, this.paymentService);
+    }
   }
 
   get clock() {
@@ -44,6 +51,13 @@ export class BookingService {
 
   stopSweeper() {
     return this.seatStore.stopSweeper();
+  }
+
+  close() {
+    this.stopSweeper();
+    if (this.persistence) {
+      this.persistence.close();
+    }
   }
 
   expireStaleHolds() {

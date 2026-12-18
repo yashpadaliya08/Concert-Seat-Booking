@@ -1,6 +1,6 @@
 # Concert Seat Booking
 
-A zero-dependency Node.js (`>= 18`) concert seat booking service that lets users view available seats, hold seats with automatic expiration, and pay safely under high concurrency—ensuring every seat is sold to **at most one person** and **nobody pays for a seat they do not get**.
+A zero-dependency Node.js (`>= 18`, SQLite persistence on Node `>= 22.5` via built-in `node:sqlite`) concert seat booking service that lets users view available seats, hold seats with automatic expiration, and pay safely under high concurrency—ensuring every seat is sold to **at most one person** and **nobody pays for a seat they do not get**.
 
 ---
 
@@ -23,6 +23,7 @@ A zero-dependency Node.js (`>= 18`) concert seat booking service that lets users
   * **All-or-nothing multi-seat holds:** Partial conflicts fail with `409 SEATS_UNAVAILABLE` and leave zero seats held.
   * **Automatic expiration:** Checked lazily on every read/write and cleaned up in O(active holds) by a background sweeper.
   * **Payment safety:** Synchronous `active → paying` lock prevents double charges; `Idempotency-Key` prevents duplicate charges on retries; bounded gateway timeouts (`504`) and late settlements trigger automatic refunds (with failed refunds tracked for reconciliation).
+  * **SQLite persistence:** Seats, holds, payments, idempotency keys, and pending refund reconciliations are durably saved in `data/booking.db` (configurable via `DB_PATH`) using Node's built-in `node:sqlite` in WAL mode.
 
 ---
 
@@ -68,6 +69,8 @@ src/
 ├── services/
 │   ├── paymentService.js       # Idempotency, timeouts, auto-refunds & reconciliation
 │   └── bookingService.js       # Unified service facade & metrics
+├── persistence/
+│   └── sqliteStore.js          # Built-in node:sqlite WAL persistence across restarts
 └── http/
     ├── middleware.js           # Request ID, JSON parsing, rate limiting, logging
     └── router.js               # REST routes & SSE /api/events

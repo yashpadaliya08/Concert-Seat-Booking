@@ -3,6 +3,7 @@ import { BookingService } from './services/bookingService.js';
 import { createApp } from './server.js';
 
 const bookingService = new BookingService({
+  dbPath: DEFAULT_CONFIG.dbPath,
   holdTtlMs: DEFAULT_CONFIG.holdTtlMs,
   maxSeatsPerHold: DEFAULT_CONFIG.maxSeatsPerHold,
   paymentProcessingTimeoutMs: DEFAULT_CONFIG.paymentProcessingTimeoutMs,
@@ -29,10 +30,14 @@ function shutdown() {
 
   bookingService.stopSweeper();
   server.close(() => {
+    bookingService.close();
     process.exit(0);
   });
   server.closeAllConnections?.();
-  setTimeout(() => process.exit(0), 5000).unref();
+  setTimeout(() => {
+    bookingService.close();
+    process.exit(0);
+  }, 5000).unref();
 }
 
 process.on('SIGINT', shutdown);

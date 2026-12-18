@@ -3,6 +3,7 @@
  */
 export const DEFAULT_CONFIG = {
   port: Number(process.env.PORT || 3000),
+  dbPath: process.env.DB_PATH || 'data/booking.db',
   holdTtlMs: Number(process.env.HOLD_TTL_MS || 600_000),
   sweepIntervalMs: Number(process.env.SWEEP_INTERVAL_MS || 1_000),
   maxSeatsPerHold: Number(process.env.MAX_SEATS_PER_HOLD || 8),

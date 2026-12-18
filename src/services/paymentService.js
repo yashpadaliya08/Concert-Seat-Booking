@@ -269,16 +269,19 @@ export class PaymentService extends EventEmitter {
 
     this.payments.set(payment.id, payment);
 
+    let idempotency = null;
     if (normalizedKey) {
+      const expiresAt = this.clock() + this.idempotencyTtlMs;
       this.inFlightIdempotency.delete(normalizedKey);
       this.idempotencyCache.set(normalizedKey, {
         payment,
         fingerprint,
-        expiresAt: this.clock() + this.idempotencyTtlMs,
+        expiresAt,
       });
+      idempotency = { cacheKey: normalizedKey, fingerprint, expiresAt };
     }
 
-    this.emit('payment:succeeded', { payment });
+    this.emit('payment:succeeded', { payment, idempotency });
 
     return { replayed: false, payment };
   }
