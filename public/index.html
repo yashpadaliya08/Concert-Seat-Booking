@@ -1,0 +1,1564 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Concert Seat Booking</title>
+    <style>
+      :root {
+        --bg: #f6f6f7;
+        --surface: #ffffff;
+        --surface-alt: #f4f4f5;
+        --ink: #111111;
+        --muted: #4b5563;
+        --border: #d4d4d8;
+        --border-strong: #111111;
+        --brand: #c8102e;
+        --brand-hover: #a10b23;
+        --brand-soft: #fff1f2;
+        --brand-border: #fecdd3;
+        --sold-bg: #18181b;
+        --sold-text: #a1a1aa;
+        --ok-bg: #f0fdf4;
+        --ok-border: #166534;
+        --ok-ink: #14532d;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        background: var(--bg);
+        color: var(--ink);
+        line-height: 1.5;
+      }
+
+      :focus-visible {
+        outline: 3px solid var(--brand);
+        outline-offset: 2px;
+      }
+
+      /* Top bar */
+      .topbar {
+        background: var(--ink);
+        color: #ffffff;
+        border-bottom: 4px solid var(--brand);
+      }
+
+      .topbar-inner {
+        max-width: 1120px;
+        margin: 0 auto;
+        padding: 16px 20px;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 16px;
+      }
+
+      .brand-title {
+        margin: 0;
+        font-size: 1.35rem;
+        font-weight: 700;
+        letter-spacing: -0.01em;
+      }
+
+      .brand-sub {
+        margin: 2px 0 0;
+        font-size: 0.875rem;
+        color: #d4d4d8;
+      }
+
+      .availability-pills {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+
+      .pill {
+        background: #27272a;
+        border: 1px solid #3f3f46;
+        border-radius: 6px;
+        padding: 6px 12px;
+        font-size: 0.85rem;
+        color: #ffffff;
+      }
+
+      .pill strong {
+        font-size: 1rem;
+        margin-right: 4px;
+      }
+
+      .pill-available strong {
+        color: #ffffff;
+      }
+
+      .pill-held strong {
+        color: #fca5a5;
+      }
+
+      /* Main container */
+      .container {
+        max-width: 1120px;
+        margin: 0 auto;
+        padding: 20px 20px 48px;
+      }
+
+      /* Guided 3-step bar */
+      .stepper {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 10px;
+        margin-bottom: 18px;
+      }
+
+      @media (max-width: 720px) {
+        .stepper {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      .step {
+        background: var(--surface);
+        border: 1.5px solid var(--border);
+        border-radius: 8px;
+        padding: 10px 14px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .step.active {
+        border-color: var(--brand);
+        background: var(--brand-soft);
+      }
+
+      .step.done {
+        border-color: var(--ink);
+        background: var(--surface);
+      }
+
+      .step-num {
+        width: 26px;
+        height: 26px;
+        border-radius: 50%;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.82rem;
+        font-weight: 700;
+        flex-shrink: 0;
+        background: var(--surface-alt);
+        color: var(--ink);
+        border: 1px solid var(--border);
+      }
+
+      .step.active .step-num {
+        background: var(--brand);
+        color: #ffffff;
+        border-color: var(--brand);
+      }
+
+      .step.done .step-num {
+        background: var(--ink);
+        color: #ffffff;
+        border-color: var(--ink);
+      }
+
+      .step-label {
+        font-size: 0.88rem;
+        font-weight: 700;
+      }
+
+      .step-desc {
+        font-size: 0.78rem;
+        color: var(--muted);
+      }
+
+      /* Two-column workspace */
+      .layout {
+        display: grid;
+        grid-template-columns: 1fr 350px;
+        gap: 20px;
+        align-items: start;
+      }
+
+      @media (max-width: 920px) {
+        .layout {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      .card {
+        background: var(--surface);
+        border: 1.5px solid var(--border);
+        border-radius: 10px;
+        padding: 20px;
+      }
+
+      .card-checkout {
+        border-color: var(--border-strong);
+        position: sticky;
+        top: 16px;
+      }
+
+      @media (max-width: 920px) {
+        .card-checkout {
+          position: static;
+        }
+      }
+
+      /* Filters & legend */
+      .map-toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 14px;
+        padding-bottom: 12px;
+        border-bottom: 1px solid var(--border);
+      }
+
+      .filter-tabs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+
+      .tab-btn {
+        background: var(--surface);
+        color: var(--ink);
+        border: 1.5px solid var(--border);
+        border-radius: 6px;
+        padding: 6px 12px;
+        font-size: 0.82rem;
+        font-weight: 600;
+        cursor: pointer;
+        min-height: 34px;
+      }
+
+      .tab-btn:hover {
+        border-color: var(--ink);
+      }
+
+      .tab-btn[aria-pressed="true"] {
+        background: var(--ink);
+        color: #ffffff;
+        border-color: var(--ink);
+      }
+
+      .toggle-label {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 0.84rem;
+        font-weight: 600;
+        cursor: pointer;
+        color: var(--ink);
+      }
+
+      .toggle-label input {
+        width: 16px;
+        height: 16px;
+        accent-color: var(--brand);
+        cursor: pointer;
+      }
+
+      .legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 14px;
+        font-size: 0.82rem;
+        color: var(--ink);
+        margin-bottom: 16px;
+      }
+
+      .legend-item {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-weight: 500;
+      }
+
+      .swatch {
+        width: 18px;
+        height: 18px;
+        border-radius: 4px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.65rem;
+        font-weight: 700;
+      }
+
+      .swatch-available {
+        background: #ffffff;
+        border: 1.5px solid var(--ink);
+      }
+
+      .swatch-selected {
+        background: var(--brand);
+        border: 2px solid var(--ink);
+        color: #ffffff;
+      }
+
+      .swatch-held {
+        background: repeating-linear-gradient(
+          -45deg,
+          #fff1f2,
+          #fff1f2 3px,
+          #fecdd3 3px,
+          #fecdd3 6px
+        );
+        border: 1.5px dashed var(--brand);
+      }
+
+      .swatch-sold {
+        background: var(--sold-bg);
+        color: var(--sold-text);
+        text-decoration: line-through;
+      }
+
+      /* Stage & seat grid */
+      .stage {
+        background: var(--ink);
+        color: #ffffff;
+        text-align: center;
+        padding: 10px;
+        border-radius: 6px;
+        font-size: 0.82rem;
+        font-weight: 700;
+        letter-spacing: 0.16em;
+        margin-bottom: 18px;
+      }
+
+      .section-block {
+        margin-bottom: 18px;
+      }
+
+      .section-block:last-child {
+        margin-bottom: 0;
+      }
+
+      .section-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        margin-bottom: 8px;
+        padding-bottom: 4px;
+        border-bottom: 1px solid var(--surface-alt);
+      }
+
+      .section-name {
+        font-size: 0.9rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+      }
+
+      .section-meta {
+        font-size: 0.84rem;
+        color: var(--muted);
+        font-weight: 600;
+      }
+
+      .row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 6px;
+      }
+
+      .row-label {
+        width: 20px;
+        font-size: 0.8rem;
+        font-weight: 700;
+        color: var(--muted);
+        text-align: center;
+        flex-shrink: 0;
+      }
+
+      .seats-row {
+        display: grid;
+        grid-template-columns: repeat(12, minmax(0, 1fr));
+        gap: 5px;
+        flex: 1;
+      }
+
+      @media (max-width: 600px) {
+        .seats-row {
+          grid-template-columns: repeat(6, minmax(0, 1fr));
+        }
+      }
+
+      .seat {
+        min-height: 36px;
+        border-radius: 5px;
+        font-size: 0.75rem;
+        font-weight: 700;
+        padding: 4px 2px;
+        cursor: pointer;
+        border: 1.5px solid var(--ink);
+        background: #ffffff;
+        color: var(--ink);
+        transition: background-color 0.1s ease, border-color 0.1s ease;
+      }
+
+      .seat:hover:not(:disabled) {
+        background: var(--brand-soft);
+        border-color: var(--brand);
+      }
+
+      .seat.selected {
+        background: var(--brand);
+        color: #ffffff;
+        border: 2px solid var(--ink);
+      }
+
+      .seat.held {
+        background: repeating-linear-gradient(
+          -45deg,
+          #fff1f2,
+          #fff1f2 4px,
+          #ffe4e6 4px,
+          #ffe4e6 8px
+        );
+        border: 1.5px dashed var(--brand);
+        color: #881337;
+        cursor: not-allowed;
+      }
+
+      .seat.held-mine {
+        background: var(--brand-soft);
+        border: 2px solid var(--brand);
+        color: var(--brand);
+        cursor: not-allowed;
+      }
+
+      .seat.sold {
+        background: var(--sold-bg);
+        border-color: var(--sold-bg);
+        color: var(--sold-text);
+        text-decoration: line-through;
+        cursor: not-allowed;
+      }
+
+      .seat.dimmed {
+        opacity: 0.25;
+      }
+
+      /* Checkout sidebar */
+      .panel-title {
+        margin: 0 0 4px;
+        font-size: 1.05rem;
+        font-weight: 700;
+      }
+
+      .guidance-text {
+        margin: 0 0 14px;
+        font-size: 0.85rem;
+        color: var(--muted);
+      }
+
+      .alert {
+        border-radius: 6px;
+        padding: 10px 12px;
+        font-size: 0.84rem;
+        font-weight: 600;
+        margin-bottom: 14px;
+        border: 1.5px solid var(--ink);
+        background: var(--surface-alt);
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 8px;
+      }
+
+      .alert-error {
+        background: var(--brand-soft);
+        border-color: var(--brand);
+        color: #881337;
+      }
+
+      .alert-ok {
+        background: var(--ok-bg);
+        border-color: var(--ok-border);
+        color: var(--ok-ink);
+      }
+
+      .alert-close {
+        background: none;
+        border: none;
+        color: inherit;
+        font-weight: 700;
+        font-size: 1rem;
+        line-height: 1;
+        cursor: pointer;
+        padding: 0 4px;
+      }
+
+      .field {
+        margin-bottom: 14px;
+      }
+
+      .field label {
+        display: block;
+        font-size: 0.82rem;
+        font-weight: 700;
+        margin-bottom: 5px;
+      }
+
+      .field input {
+        width: 100%;
+        min-height: 42px;
+        padding: 8px 12px;
+        border: 1.5px solid var(--border-strong);
+        border-radius: 6px;
+        font-size: 0.92rem;
+        background: #ffffff;
+        color: var(--ink);
+      }
+
+      .field-hint {
+        font-size: 0.76rem;
+        color: var(--muted);
+        margin-top: 4px;
+      }
+
+      .selection-box {
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 12px;
+        background: var(--surface-alt);
+        margin-bottom: 14px;
+      }
+
+      .selection-empty {
+        font-size: 0.85rem;
+        color: var(--muted);
+        margin: 0;
+      }
+
+      .selected-list {
+        list-style: none;
+        margin: 0 0 10px;
+        padding: 0;
+      }
+
+      .selected-item {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 5px 0;
+        border-bottom: 1px solid var(--border);
+        font-size: 0.86rem;
+      }
+
+      .selected-item:last-child {
+        border-bottom: none;
+      }
+
+      .remove-btn {
+        background: none;
+        border: none;
+        color: var(--brand);
+        font-weight: 700;
+        cursor: pointer;
+        padding: 2px 6px;
+        font-size: 0.9rem;
+      }
+
+      .total-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding-top: 8px;
+        border-top: 1.5px solid var(--ink);
+        font-weight: 700;
+        font-size: 0.95rem;
+      }
+
+      .btn {
+        width: 100%;
+        min-height: 44px;
+        border-radius: 6px;
+        font-size: 0.92rem;
+        font-weight: 700;
+        cursor: pointer;
+        padding: 10px 14px;
+        border: 1.5px solid transparent;
+      }
+
+      .btn:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+
+      .btn-primary {
+        background: var(--brand);
+        color: #ffffff;
+        border-color: var(--brand);
+      }
+
+      .btn-primary:hover:not(:disabled) {
+        background: var(--brand-hover);
+        border-color: var(--brand-hover);
+      }
+
+      .btn-outline {
+        background: #ffffff;
+        color: var(--ink);
+        border-color: var(--ink);
+        margin-top: 8px;
+      }
+
+      .btn-outline:hover:not(:disabled) {
+        background: var(--surface-alt);
+      }
+
+      .btn-link {
+        background: none;
+        border: none;
+        color: var(--muted);
+        text-decoration: underline;
+        font-size: 0.8rem;
+        font-weight: 600;
+        cursor: pointer;
+        padding: 4px 0;
+        margin-top: 6px;
+      }
+
+      /* Active Hold Card */
+      .hold-card {
+        border: 2px solid var(--ink);
+        border-radius: 8px;
+        overflow: hidden;
+        margin-bottom: 14px;
+      }
+
+      .hold-card-head {
+        background: var(--ink);
+        color: #ffffff;
+        padding: 10px 12px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 0.84rem;
+        font-weight: 700;
+      }
+
+      .hold-timer {
+        background: var(--brand);
+        color: #ffffff;
+        padding: 3px 8px;
+        border-radius: 4px;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .hold-progress-track {
+        height: 4px;
+        background: #e4e4e7;
+        width: 100%;
+      }
+
+      .hold-progress-bar {
+        height: 100%;
+        background: var(--brand);
+        transition: width 0.4s linear;
+      }
+
+      .hold-card-body {
+        padding: 12px;
+        font-size: 0.88rem;
+      }
+
+      /* Confirmed Ticket Receipt */
+      .receipt-card {
+        border: 2px solid var(--ink);
+        border-radius: 8px;
+        padding: 14px;
+        background: #ffffff;
+      }
+
+      .receipt-badge {
+        display: inline-block;
+        background: var(--ink);
+        color: #ffffff;
+        font-size: 0.72rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        padding: 3px 8px;
+        border-radius: 4px;
+        margin-bottom: 8px;
+      }
+
+      .receipt-seats {
+        font-size: 1.05rem;
+        font-weight: 700;
+        margin: 4px 0;
+      }
+
+      .receipt-meta {
+        font-size: 0.78rem;
+        color: var(--muted);
+        word-break: break-all;
+        margin-bottom: 12px;
+      }
+
+      /* Secondary Developer Drawer */
+      .dev-drawer {
+        margin-top: 24px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 12px 16px;
+      }
+
+      .dev-drawer summary {
+        cursor: pointer;
+        font-size: 0.86rem;
+        font-weight: 700;
+        color: var(--muted);
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+
+      .dev-body {
+        margin-top: 12px;
+        padding-top: 12px;
+        border-top: 1px solid var(--border);
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      .dev-controls {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .dev-btn {
+        background: var(--ink);
+        color: #ffffff;
+        border: none;
+        border-radius: 6px;
+        padding: 8px 14px;
+        font-size: 0.84rem;
+        font-weight: 600;
+        cursor: pointer;
+      }
+
+      .dev-btn:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+
+      .sse-pill {
+        font-size: 0.78rem;
+        font-weight: 600;
+        padding: 4px 10px;
+        border-radius: 999px;
+        border: 1px solid var(--border);
+        background: var(--surface-alt);
+      }
+
+      .sse-pill.connected {
+        border-color: var(--ok-border);
+        color: var(--ok-ink);
+        background: var(--ok-bg);
+      }
+
+      .log {
+        background: #111111;
+        color: #e4e4e7;
+        border-radius: 6px;
+        padding: 10px;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 0.76rem;
+        max-height: 150px;
+        overflow-y: auto;
+      }
+
+      .log .ok {
+        color: #86efac;
+      }
+
+      .log .err {
+        color: #fda4af;
+      }
+    </style>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div>
+          <h1 class="brand-title">Concert Box Office</h1>
+          <p class="brand-sub">Select seats, hold them for 2 minutes, and complete payment safely.</p>
+        </div>
+        <div class="availability-pills" id="stats" aria-live="polite"></div>
+      </div>
+    </header>
+
+    <main class="container">
+      <nav aria-label="Booking progress" class="stepper">
+        <div class="step active" id="step-1">
+          <span class="step-num">1</span>
+          <div>
+            <div class="step-label">Pick Seats</div>
+            <div class="step-desc">Click any white seat</div>
+          </div>
+        </div>
+        <div class="step" id="step-2">
+          <span class="step-num">2</span>
+          <div>
+            <div class="step-label">Hold Seats</div>
+            <div class="step-desc">2-minute lock while paying</div>
+          </div>
+        </div>
+        <div class="step" id="step-3">
+          <span class="step-num">3</span>
+          <div>
+            <div class="step-label">Pay &amp; Confirm</div>
+            <div class="step-desc">Guaranteed single owner</div>
+          </div>
+        </div>
+      </nav>
+
+      <div class="layout">
+        <section class="card" aria-label="Concert Venue Seat Map">
+          <div class="map-toolbar">
+            <div class="filter-tabs" role="group" aria-label="Filter by section">
+              <button type="button" class="tab-btn" data-section="ALL" aria-pressed="true">All Sections</button>
+              <button type="button" class="tab-btn" data-section="VIP" aria-pressed="false">VIP ($250)</button>
+              <button type="button" class="tab-btn" data-section="Floor" aria-pressed="false">Floor ($150)</button>
+              <button type="button" class="tab-btn" data-section="Balcony" aria-pressed="false">Balcony ($85)</button>
+            </div>
+            <label class="toggle-label">
+              <input type="checkbox" id="availableOnlyToggle" />
+              Available only
+            </label>
+          </div>
+
+          <div class="legend" aria-label="Seat status legend">
+            <span class="legend-item"><span class="swatch swatch-available"></span> Available</span>
+            <span class="legend-item"><span class="swatch swatch-selected">✓</span> Selected</span>
+            <span class="legend-item"><span class="swatch swatch-held"></span> Held</span>
+            <span class="legend-item"><span class="swatch swatch-sold">A</span> Sold</span>
+          </div>
+
+          <div class="stage">STAGE</div>
+          <div id="seat-map"></div>
+        </section>
+
+        <aside class="card card-checkout" aria-label="Booking Checkout">
+          <h2 class="panel-title" id="checkoutTitle">1. Select Your Seats</h2>
+          <p class="guidance-text" id="checkoutGuidance">
+            Choose up to 8 available seats on the map, enter your name, then hold them to check out.
+          </p>
+
+          <div id="alertBox" role="status" aria-live="polite" style="display: none;"></div>
+
+          <div id="preHoldArea">
+            <div class="field">
+              <label for="userId">Your Name or User ID</label>
+              <input id="userId" type="text" value="alice" placeholder="e.g. alice" autocomplete="username" />
+              <div class="field-hint">Required to reserve and pay for your seats.</div>
+            </div>
+
+            <div class="selection-box" id="selectionBox">
+              <p class="selection-empty">No seats selected yet. Click any white seat to start.</p>
+            </div>
+
+            <button type="button" id="holdBtn" class="btn btn-primary" disabled>
+              Hold Selected Seats
+            </button>
+          </div>
+
+          <div id="activeHoldArea" style="display: none;"></div>
+          <div id="receiptArea" style="display: none;"></div>
+        </aside>
+      </div>
+
+      <details class="dev-drawer">
+        <summary>
+          <span>Developer &amp; Concurrency Testing Tools</span>
+          <span class="sse-pill" id="sseBadge">Live Sync: Connecting...</span>
+        </summary>
+        <div class="dev-body">
+          <div class="dev-controls">
+            <button type="button" id="raceBtn" class="dev-btn">Simulate 100-User Race on Next Free Seat</button>
+            <span style="font-size: 0.82rem; color: var(--muted);">
+              Fires 100 simultaneous hold requests against the same seat to verify only 1 buyer wins.
+            </span>
+          </div>
+          <div class="log" id="log" aria-live="off"></div>
+        </div>
+      </details>
+    </main>
+
+    <script>
+      const MAX_SEATS = 8;
+
+      const state = {
+        seats: [],
+        selected: new Set(),
+        activeHold: null,
+        receipt: null,
+        idempotencyKey: null,
+        serverOffsetMs: 0,
+        sectionFilter: 'ALL',
+        availableOnly: false,
+        refreshInFlight: false,
+        refreshQueued: false,
+        busy: false,
+      };
+
+      const statsEl = document.getElementById('stats');
+      const seatMapEl = document.getElementById('seat-map');
+      const alertBoxEl = document.getElementById('alertBox');
+      const checkoutTitleEl = document.getElementById('checkoutTitle');
+      const checkoutGuidanceEl = document.getElementById('checkoutGuidance');
+      const preHoldAreaEl = document.getElementById('preHoldArea');
+      const activeHoldAreaEl = document.getElementById('activeHoldArea');
+      const receiptAreaEl = document.getElementById('receiptArea');
+      const selectionBoxEl = document.getElementById('selectionBox');
+      const holdBtn = document.getElementById('holdBtn');
+      const userIdInput = document.getElementById('userId');
+      const availableOnlyToggle = document.getElementById('availableOnlyToggle');
+      const sseBadgeEl = document.getElementById('sseBadge');
+      const raceBtn = document.getElementById('raceBtn');
+      const logEl = document.getElementById('log');
+
+      function showAlert(message, type = 'info') {
+        alertBoxEl.style.display = 'flex';
+        alertBoxEl.className = 'alert';
+        if (type === 'error') alertBoxEl.classList.add('alert-error');
+        if (type === 'ok') alertBoxEl.classList.add('alert-ok');
+        alertBoxEl.innerHTML = '';
+
+        const msgSpan = document.createElement('span');
+        msgSpan.textContent = message;
+        const closeBtn = document.createElement('button');
+        closeBtn.type = 'button';
+        closeBtn.className = 'alert-close';
+        closeBtn.setAttribute('aria-label', 'Dismiss message');
+        closeBtn.textContent = '×';
+        closeBtn.onclick = clearAlert;
+
+        alertBoxEl.append(msgSpan, closeBtn);
+      }
+
+      function clearAlert() {
+        alertBoxEl.style.display = 'none';
+        alertBoxEl.innerHTML = '';
+      }
+
+      function addLog(msg, kind = '') {
+        const line = document.createElement('div');
+        if (kind) line.className = kind;
+        line.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+        logEl.prepend(line);
+      }
+
+      function setSseStatus(status) {
+        sseBadgeEl.classList.remove('connected');
+        if (status === 'connected') {
+          sseBadgeEl.classList.add('connected');
+          sseBadgeEl.textContent = 'Live Sync: Connected';
+        } else if (status === 'reconnecting') {
+          sseBadgeEl.textContent = 'Live Sync: Reconnecting...';
+        } else {
+          sseBadgeEl.textContent = 'Live Sync: Connecting...';
+        }
+      }
+
+      function friendlyErrorMessage(data, res) {
+        const code = data?.error?.code;
+        if (code === 'SEATS_UNAVAILABLE') {
+          return 'One or more selected seats were just taken. Please pick another available seat.';
+        }
+        if (code === 'HOLD_EXPIRED' || code === 'HOLD_EXPIRED_REFUNDED') {
+          return 'Your hold expired before payment completed, so the seats returned on sale. Please select seats again.';
+        }
+        if (code === 'PAYMENT_FAILED') {
+          return 'Payment was declined. Your seats are still held—please retry payment before the timer runs out.';
+        }
+        if (code === 'RATE_LIMITED') {
+          return 'Too many requests at once. Please wait a few seconds and try again.';
+        }
+        return data?.error?.message || res?.statusText || 'Something went wrong. Please try again.';
+      }
+
+      function formatApiError(data, res) {
+        const message = data?.error?.message || res?.statusText || 'Request failed';
+        const requestId = data?.error?.requestId || res?.headers?.get?.('x-request-id');
+        const code = data?.error?.code ? `[${data.error.code}] ` : '';
+        return `${code}${message}${requestId ? ` (requestId: ${requestId})` : ''}`;
+      }
+
+      async function safeJson(res) {
+        try {
+          return await res.json();
+        } catch {
+          return null;
+        }
+      }
+
+      function formatMoney(cents) {
+        return `$${(cents / 100).toFixed(2).replace(/\.00$/, '')}`;
+      }
+
+      function formatCountdown(ms) {
+        const totalSec = Math.max(0, Math.ceil(ms / 1000));
+        const m = String(Math.floor(totalSec / 60)).padStart(2, '0');
+        const s = String(totalSec % 60).padStart(2, '0');
+        return `${m}:${s}`;
+      }
+
+      function updateStepper() {
+        const s1 = document.getElementById('step-1');
+        const s2 = document.getElementById('step-2');
+        const s3 = document.getElementById('step-3');
+        [s1, s2, s3].forEach((el) => el.classList.remove('active', 'done'));
+
+        if (state.receipt) {
+          s1.classList.add('done');
+          s2.classList.add('done');
+          s3.classList.add('done');
+          checkoutTitleEl.textContent = '3. Booking Confirmed';
+          checkoutGuidanceEl.textContent = 'Your seats are permanently reserved. No further action is needed.';
+          return;
+        }
+
+        if (state.activeHold && state.activeHold.status === 'active') {
+          s1.classList.add('done');
+          s2.classList.add('active');
+          s3.classList.add('active');
+          checkoutTitleEl.textContent = '2. Complete Payment';
+          checkoutGuidanceEl.textContent =
+            'Your seats are locked temporarily. Pay before the countdown ends or they will return to sale.';
+          return;
+        }
+
+        s1.classList.add('active');
+        checkoutTitleEl.textContent = '1. Select Your Seats';
+        checkoutGuidanceEl.textContent =
+          'Click up to 8 white seats on the map, enter your name, and click Hold Selected Seats.';
+      }
+
+      async function fetchSeats() {
+        if (state.refreshInFlight) {
+          state.refreshQueued = true;
+          return;
+        }
+        state.refreshInFlight = true;
+        try {
+          const res = await fetch('/api/seats');
+          const data = await safeJson(res);
+          if (!res.ok || !data) {
+            addLog(`Refresh failed: ${formatApiError(data, res)}`, 'err');
+            return;
+          }
+          state.seats = data.seats;
+          state.serverOffsetMs = data.serverTime - Date.now();
+          for (const id of [...state.selected]) {
+            const seat = state.seats.find((x) => x.id === id);
+            if (!seat || seat.status !== 'available') state.selected.delete(id);
+          }
+          renderStats(data.summary);
+          renderMap();
+          renderCheckout();
+        } catch (err) {
+          addLog(`Network error refreshing seats: ${err.message}`, 'err');
+        } finally {
+          state.refreshInFlight = false;
+          if (state.refreshQueued) {
+            state.refreshQueued = false;
+            fetchSeats();
+          }
+        }
+      }
+
+      function renderStats(summary) {
+        statsEl.innerHTML = `
+          <div class="pill pill-available"><strong>${summary.available}</strong> Free</div>
+          <div class="pill pill-held"><strong>${summary.held}</strong> Held</div>
+          <div class="pill"><strong>${summary.sold}</strong> Sold</div>
+        `;
+      }
+
+      function renderMap() {
+        const myHeldIds = new Set(
+          state.activeHold && state.activeHold.status === 'active' ? state.activeHold.seatIds : []
+        );
+
+        const bySection = new Map();
+        for (const seat of state.seats) {
+          if (state.sectionFilter !== 'ALL' && seat.section !== state.sectionFilter) continue;
+          if (!bySection.has(seat.section)) bySection.set(seat.section, []);
+          bySection.get(seat.section).push(seat);
+        }
+
+        seatMapEl.innerHTML = '';
+        for (const [section, seats] of bySection.entries()) {
+          const block = document.createElement('div');
+          block.className = 'section-block';
+          const availableCount = seats.filter((s) => s.status === 'available').length;
+          const price = formatMoney(seats[0].priceCents);
+
+          const header = document.createElement('div');
+          header.className = 'section-header';
+          header.innerHTML = `
+            <span class="section-name">${section}</span>
+            <span class="section-meta">${price} · ${availableCount} of ${seats.length} free</span>
+          `;
+          block.appendChild(header);
+
+          const byRow = new Map();
+          for (const s of seats) {
+            if (!byRow.has(s.row)) byRow.set(s.row, []);
+            byRow.get(s.row).push(s);
+          }
+
+          for (const [row, rowSeats] of byRow.entries()) {
+            const rowEl = document.createElement('div');
+            rowEl.className = 'row';
+            const rowLabel = document.createElement('span');
+            rowLabel.className = 'row-label';
+            rowLabel.textContent = row;
+            rowEl.appendChild(rowLabel);
+
+            const grid = document.createElement('div');
+            grid.className = 'seats-row';
+
+            for (const seat of rowSeats) {
+              const btn = document.createElement('button');
+              btn.type = 'button';
+              btn.className = 'seat';
+              const isSelected = state.selected.has(seat.id);
+              const isMine = myHeldIds.has(seat.id);
+
+              if (seat.status === 'held') {
+                btn.classList.add(isMine ? 'held-mine' : 'held');
+              } else if (seat.status === 'sold') {
+                btn.classList.add('sold');
+              } else if (isSelected) {
+                btn.classList.add('selected');
+              }
+
+              if (state.availableOnly && seat.status !== 'available' && !isSelected) {
+                btn.classList.add('dimmed');
+              }
+
+              const stateWord = isMine
+                ? 'Held by you'
+                : seat.status === 'available'
+                  ? isSelected
+                    ? 'Selected'
+                    : 'Available'
+                  : seat.status;
+
+              btn.textContent = isSelected ? `✓${seat.id}` : seat.id;
+              btn.disabled = seat.status !== 'available' || Boolean(state.activeHold);
+              btn.setAttribute('aria-pressed', String(isSelected));
+              btn.setAttribute(
+                'aria-label',
+                `Seat ${seat.id}, ${seat.section} section, ${formatMoney(seat.priceCents)}, ${stateWord}`
+              );
+
+              btn.onclick = () => {
+                if (state.receipt) state.receipt = null;
+                clearAlert();
+                if (state.selected.has(seat.id)) {
+                  state.selected.delete(seat.id);
+                } else {
+                  if (state.selected.size >= MAX_SEATS) {
+                    showAlert(`You can hold up to ${MAX_SEATS} seats per booking.`, 'error');
+                    return;
+                  }
+                  state.selected.add(seat.id);
+                }
+                renderMap();
+                renderCheckout();
+              };
+
+              grid.appendChild(btn);
+            }
+
+            rowEl.appendChild(grid);
+            block.appendChild(rowEl);
+          }
+
+          seatMapEl.appendChild(block);
+        }
+      }
+
+      function renderCheckout() {
+        updateStepper();
+
+        // State 3: Confirmed Receipt
+        if (state.receipt) {
+          preHoldAreaEl.style.display = 'none';
+          activeHoldAreaEl.style.display = 'none';
+          receiptAreaEl.style.display = 'block';
+          const p = state.receipt;
+          receiptAreaEl.innerHTML = `
+            <div class="receipt-card">
+              <span class="receipt-badge">Payment Confirmed</span>
+              <div class="receipt-seats">Seats: ${p.seatIds.join(', ')}</div>
+              <div><strong>Total Paid:</strong> ${formatMoney(p.amountCents)}</div>
+              <div class="receipt-meta">
+                Buyer: ${p.userId}<br/>
+                Transaction: ${p.transactionId}
+              </div>
+              <button type="button" id="bookMoreBtn" class="btn btn-primary">Book More Seats</button>
+            </div>
+          `;
+          document.getElementById('bookMoreBtn').onclick = () => {
+            state.receipt = null;
+            clearAlert();
+            renderCheckout();
+            renderMap();
+          };
+          return;
+        }
+
+        // State 2: Active Hold
+        const hold = state.activeHold;
+        if (hold && hold.status === 'active') {
+          preHoldAreaEl.style.display = 'none';
+          receiptAreaEl.style.display = 'none';
+          activeHoldAreaEl.style.display = 'block';
+          renderHoldCard();
+          return;
+        }
+
+        // State 1: Selecting seats
+        activeHoldAreaEl.style.display = 'none';
+        receiptAreaEl.style.display = 'none';
+        preHoldAreaEl.style.display = 'block';
+
+        const ids = [...state.selected];
+        if (ids.length === 0) {
+          selectionBoxEl.innerHTML =
+            '<p class="selection-empty">No seats selected yet. Click any white seat to start.</p>';
+          holdBtn.disabled = true;
+          holdBtn.textContent = 'Hold Selected Seats';
+          return;
+        }
+
+        const list = document.createElement('ul');
+        list.className = 'selected-list';
+        let total = 0;
+
+        for (const id of ids) {
+          const seat = state.seats.find((x) => x.id === id);
+          if (!seat) continue;
+          total += seat.priceCents;
+
+          const li = document.createElement('li');
+          li.className = 'selected-item';
+
+          const info = document.createElement('span');
+          info.textContent = `${seat.id} · ${seat.section} · ${formatMoney(seat.priceCents)}`;
+
+          const rm = document.createElement('button');
+          rm.type = 'button';
+          rm.className = 'remove-btn';
+          rm.setAttribute('aria-label', `Remove seat ${seat.id}`);
+          rm.textContent = '×';
+          rm.onclick = () => {
+            state.selected.delete(seat.id);
+            renderMap();
+            renderCheckout();
+          };
+
+          li.append(info, rm);
+          list.appendChild(li);
+        }
+
+        const totalRow = document.createElement('div');
+        totalRow.className = 'total-row';
+        totalRow.innerHTML = `<span>Total (${ids.length} ${ids.length === 1 ? 'seat' : 'seats'})</span><span>${formatMoney(total)}</span>`;
+
+        const clearBtn = document.createElement('button');
+        clearBtn.type = 'button';
+        clearBtn.className = 'btn-link';
+        clearBtn.textContent = 'Clear selection';
+        clearBtn.onclick = () => {
+          state.selected.clear();
+          renderMap();
+          renderCheckout();
+        };
+
+        selectionBoxEl.innerHTML = '';
+        selectionBoxEl.append(list, totalRow, clearBtn);
+
+        holdBtn.disabled = state.busy;
+        holdBtn.textContent = `Hold ${ids.length} ${ids.length === 1 ? 'Seat' : 'Seats'} · ${formatMoney(total)}`;
+      }
+
+      function renderHoldCard() {
+        const h = state.activeHold;
+        if (!h || h.status !== 'active') return;
+
+        const totalDuration = Math.max(1, h.expiresAt - h.createdAt);
+        const remainingMs = Math.max(0, h.expiresAt - (Date.now() + state.serverOffsetMs));
+
+        if (remainingMs === 0) {
+          state.activeHold = null;
+          showAlert('Your hold expired and the seats were returned on sale.', 'error');
+          addLog(`Hold ${h.id.slice(0, 13)} expired`, 'err');
+          fetchSeats();
+          return;
+        }
+
+        const pct = Math.min(100, Math.max(0, (remainingMs / totalDuration) * 100));
+        const timeStr = formatCountdown(remainingMs);
+
+        // Update only timer/progress if card already mounted
+        const existingTimer = activeHoldAreaEl.querySelector('.hold-timer');
+        const existingBar = activeHoldAreaEl.querySelector('.hold-progress-bar');
+        if (existingTimer && existingBar && activeHoldAreaEl.dataset.holdId === h.id) {
+          existingTimer.textContent = timeStr;
+          existingBar.style.width = `${pct}%`;
+          return;
+        }
+
+        activeHoldAreaEl.dataset.holdId = h.id;
+        activeHoldAreaEl.innerHTML = `
+          <div class="hold-card">
+            <div class="hold-card-head">
+              <span>SEATS HELD FOR ${h.userId.toUpperCase()}</span>
+              <span class="hold-timer">${timeStr}</span>
+            </div>
+            <div class="hold-progress-track">
+              <div class="hold-progress-bar" style="width: ${pct}%;"></div>
+            </div>
+            <div class="hold-card-body">
+              <div><strong>Seats:</strong> ${h.seatIds.join(', ')}</div>
+              <div style="margin-top: 4px;"><strong>Amount Due:</strong> ${formatMoney(h.totalCents)}</div>
+            </div>
+          </div>
+          <button type="button" id="payBtn" class="btn btn-primary">Pay &amp; Confirm (${formatMoney(h.totalCents)})</button>
+          <button type="button" id="releaseBtn" class="btn btn-outline">Cancel Hold &amp; Change Seats</button>
+        `;
+
+        document.getElementById('payBtn').onclick = payCurrentHold;
+        document.getElementById('releaseBtn').onclick = releaseCurrentHold;
+      }
+
+      holdBtn.onclick = async () => {
+        const userId = userIdInput.value.trim();
+        if (!userId) {
+          showAlert('Please enter your Name or User ID before holding seats.', 'error');
+          userIdInput.focus();
+          return;
+        }
+
+        const seatIds = [...state.selected];
+        state.busy = true;
+        holdBtn.disabled = true;
+        clearAlert();
+
+        try {
+          const res = await fetch('/api/holds', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ userId, seatIds }),
+          });
+          const data = await safeJson(res);
+          if (!res.ok) {
+            showAlert(friendlyErrorMessage(data, res), 'error');
+            addLog(`Hold failed: ${formatApiError(data, res)}`, 'err');
+          } else {
+            state.selected.clear();
+            state.activeHold = data.hold;
+            state.idempotencyKey = crypto.randomUUID();
+            activeHoldAreaEl.dataset.holdId = '';
+            showAlert(
+              `Held ${data.hold.seatIds.join(', ')}! Complete payment before the countdown reaches 00:00.`,
+              'ok'
+            );
+            addLog(`Held ${data.hold.seatIds.join(', ')} for ${userId}`, 'ok');
+          }
+        } catch (err) {
+          showAlert('Network error while holding seats. Please try again.', 'error');
+          addLog(`Hold network error: ${err.message}`, 'err');
+        } finally {
+          state.busy = false;
+        }
+        await fetchSeats();
+      };
+
+      async function payCurrentHold() {
+        if (!state.activeHold || state.busy) return;
+        state.busy = true;
+        const payBtn = document.getElementById('payBtn');
+        const releaseBtn = document.getElementById('releaseBtn');
+        if (payBtn) {
+          payBtn.disabled = true;
+          payBtn.textContent = 'Processing Payment...';
+        }
+        if (releaseBtn) releaseBtn.disabled = true;
+        clearAlert();
+
+        try {
+          const res = await fetch('/api/payments', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Idempotency-Key': state.idempotencyKey,
+            },
+            body: JSON.stringify({
+              holdId: state.activeHold.id,
+              userId: state.activeHold.userId,
+            }),
+          });
+          const data = await safeJson(res);
+          if (!res.ok) {
+            showAlert(friendlyErrorMessage(data, res), 'error');
+            addLog(`Payment failed: ${formatApiError(data, res)}`, 'err');
+            if (res.status === 410 || res.status === 404) {
+              state.activeHold = null;
+            }
+          } else {
+            state.receipt = data.payment;
+            state.activeHold = null;
+            showAlert(`Confirmed! Seats ${data.payment.seatIds.join(', ')} are now yours.`, 'ok');
+            addLog(
+              `Paid ${formatMoney(data.payment.amountCents)} for ${data.payment.seatIds.join(', ')}`,
+              'ok'
+            );
+          }
+        } catch (err) {
+          showAlert('Network error during payment. Your idempotency key protects against double charges.', 'error');
+          addLog(`Payment network error: ${err.message}`, 'err');
+        } finally {
+          state.busy = false;
+          if (payBtn) payBtn.disabled = false;
+          if (releaseBtn) releaseBtn.disabled = false;
+        }
+        await fetchSeats();
+      }
+
+      async function releaseCurrentHold() {
+        if (!state.activeHold || state.busy) return;
+        state.busy = true;
+        clearAlert();
+
+        try {
+          const res = await fetch(`/api/holds/${encodeURIComponent(state.activeHold.id)}`, {
+            method: 'DELETE',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ userId: state.activeHold.userId }),
+          });
+          const data = await safeJson(res);
+          if (!res.ok) {
+            showAlert(friendlyErrorMessage(data, res), 'error');
+            addLog(`Release failed: ${formatApiError(data, res)}`, 'err');
+          } else {
+            showAlert(`Released ${data.hold.seatIds.join(', ')} back on sale.`);
+            addLog(`Released hold on ${data.hold.seatIds.join(', ')}`);
+            state.activeHold = null;
+          }
+        } catch (err) {
+          showAlert('Network error while releasing hold.', 'error');
+          addLog(`Release network error: ${err.message}`, 'err');
+        } finally {
+          state.busy = false;
+        }
+        await fetchSeats();
+      }
+
+      document.querySelectorAll('.tab-btn').forEach((btn) => {
+        btn.onclick = () => {
+          state.sectionFilter = btn.dataset.section;
+          document.querySelectorAll('.tab-btn').forEach((other) => {
+            other.setAttribute('aria-pressed', String(other === btn));
+          });
+          renderMap();
+        };
+      });
+
+      availableOnlyToggle.onchange = () => {
+        state.availableOnly = availableOnlyToggle.checked;
+        renderMap();
+      };
+
+      raceBtn.onclick = async () => {
+        const free = state.seats.find((s) => s.status === 'available');
+        if (!free) return addLog('No available seats left to race!', 'err');
+        const target = free.id;
+        raceBtn.disabled = true;
+        addLog(`Launching 100 concurrent hold requests for ${target}...`);
+        try {
+          const results = await Promise.all(
+            Array.from({ length: 100 }, (_, i) =>
+              fetch('/api/holds', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ userId: `racer_${i}`, seatIds: [target] }),
+              }).then((r) => r.status)
+            )
+          );
+          const won = results.filter((s) => s === 201).length;
+          const conflicts = results.filter((s) => s === 409).length;
+          const rateLimited = results.filter((s) => s === 429).length;
+          const extra = rateLimited ? `, ${rateLimited} rate-limited (429)` : '';
+          addLog(
+            `Race result for ${target}: ${won} succeeded (201), ${conflicts} rejected (409)${extra}`,
+            won === 1 ? 'ok' : 'err'
+          );
+        } catch (err) {
+          addLog(`Race simulation error: ${err.message}`, 'err');
+        } finally {
+          raceBtn.disabled = false;
+        }
+        await fetchSeats();
+      };
+
+      function connectEvents() {
+        if (typeof EventSource === 'undefined') {
+          setSseStatus('reconnecting');
+          return;
+        }
+        const es = new EventSource('/api/events');
+        es.onopen = () => setSseStatus('connected');
+        es.onerror = () => setSseStatus('reconnecting');
+        es.addEventListener('snapshot', (event) => {
+          try {
+            const data = JSON.parse(event.data);
+            if (typeof data.serverTime === 'number') {
+              state.serverOffsetMs = data.serverTime - Date.now();
+            }
+            if (data.summary) renderStats(data.summary);
+          } catch {}
+        });
+        es.addEventListener('seats:updated', (event) => {
+          try {
+            const data = JSON.parse(event.data);
+            if (typeof data.serverTime === 'number') {
+              state.serverOffsetMs = data.serverTime - Date.now();
+            }
+            if (data.summary) renderStats(data.summary);
+          } catch {}
+          fetchSeats();
+        });
+      }
+
+      fetchSeats();
+      connectEvents();
+      setInterval(fetchSeats, 5000);
+      setInterval(renderHoldCard, 500);
+    </script>
+  </body>
+</html>

@@ -1,0 +1,14 @@
+{
+  "name": "concert-seat-booking",
+  "version": "1.0.0",
+  "description": "High-concurrency concert seat booking service with expiring holds and atomic payments",
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "test": "node --test test/*.test.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
