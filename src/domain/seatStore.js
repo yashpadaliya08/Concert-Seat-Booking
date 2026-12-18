@@ -25,6 +25,7 @@ export class SeatStore extends EventEmitter {
   constructor(options = {}) {
     super();
     this.holdTtlMs = options.holdTtlMs ?? DEFAULT_CONFIG.holdTtlMs;
+    this.cancelGraceMs = Math.max(0, options.cancelGraceMs ?? DEFAULT_CONFIG.cancelGraceMs);
     this.maxSeatsPerHold = options.maxSeatsPerHold ?? DEFAULT_CONFIG.maxSeatsPerHold;
     this.paymentProcessingTimeoutMs =
       options.paymentProcessingTimeoutMs ?? DEFAULT_CONFIG.paymentProcessingTimeoutMs;
@@ -297,7 +298,7 @@ export class SeatStore extends EventEmitter {
   getHold(holdId) {
     const hold = this._requireHold(holdId);
     const now = this.clock();
-    if (hold.status === 'active' && now >= hold.expiresAt) {
+    if ((hold.status === 'active' || hold.status === 'releasing') && now >= hold.expiresAt) {
       this._expireSingleHold(hold, now);
     }
     return this._serializeHold(hold);
@@ -334,12 +335,40 @@ export class SeatStore extends EventEmitter {
     }
 
     const now = this.clock();
-    if (hold.status === 'active' && now >= hold.expiresAt) {
+    if ((hold.status === 'active' || hold.status === 'releasing') && now >= hold.expiresAt) {
       this._expireSingleHold(hold, now);
       return this._serializeHold(hold);
     }
 
     if (hold.status === 'active') {
+      if (this.cancelGraceMs > 0) {
+        hold.status = 'releasing';
+        hold.expiresAt = Math.min(hold.expiresAt, now + this.cancelGraceMs);
+        const heldSeatIds = [];
+        for (const seatId of hold.seatIds) {
+          const seat = this.seats.get(seatId);
+          if (seat && seat.status === 'held' && seat.holdId === hold.id) {
+            seat.holdExpiresAt = hold.expiresAt;
+            heldSeatIds.push(seatId);
+          }
+        }
+        const serializedHold = this._serializeHold(hold);
+        this.emit('hold:released', {
+          hold: serializedHold,
+          seatIds: heldSeatIds,
+          timestamp: now,
+        });
+        if (heldSeatIds.length > 0) {
+          this.emit('seats:updated', {
+            reason: 'hold:releasing',
+            seatIds: heldSeatIds,
+            summary: { ...this.summary },
+            serverTime: now,
+          });
+        }
+        return serializedHold;
+      }
+
       hold.status = 'released';
       this.activeHolds.delete(hold.id);
       const releasedSeatIds = this._releaseSeatsForHold(hold);
@@ -380,14 +409,14 @@ export class SeatStore extends EventEmitter {
     }
 
     const now = this.clock();
-    if (hold.status === 'active' && now >= hold.expiresAt) {
+    if ((hold.status === 'active' || hold.status === 'releasing') && now >= hold.expiresAt) {
       this._expireSingleHold(hold, now);
     }
 
     if (hold.status === 'completed') {
       throw new BookingError(409, ERROR_CODES.HOLD_ALREADY_PAID, 'Hold has already been paid');
     }
-    if (hold.status === 'released') {
+    if (hold.status === 'released' || hold.status === 'releasing') {
       throw new BookingError(409, ERROR_CODES.HOLD_RELEASED, 'Hold was already released');
     }
     if (hold.status === 'expired') {
@@ -553,7 +582,7 @@ export class SeatStore extends EventEmitter {
     const expiredSeatIds = [];
 
     for (const hold of this.activeHolds.values()) {
-      if (hold.status === 'active' && now >= hold.expiresAt) {
+      if ((hold.status === 'active' || hold.status === 'releasing') && now >= hold.expiresAt) {
         const released = this._expireHold(hold, now);
         if (released.length > 0) {
           expiredSeatIds.push(...released);
@@ -593,11 +622,12 @@ export class SeatStore extends EventEmitter {
       return [];
     }
 
-    hold.status = 'expired';
+    const wasReleasing = hold.status === 'releasing';
+    hold.status = wasReleasing ? 'released' : 'expired';
     this.activeHolds.delete(hold.id);
     const releasedSeatIds = this._releaseSeatsForHold(hold);
 
-    this.emit('hold:expired', {
+    this.emit(wasReleasing ? 'hold:released' : 'hold:expired', {
       hold: this._serializeHold(hold),
       seatIds: releasedSeatIds,
       timestamp: now,
@@ -609,7 +639,7 @@ export class SeatStore extends EventEmitter {
   _refreshSeat(seat, now) {
     if (seat.status === 'held' && seat.holdId) {
       const hold = this.holds.get(seat.holdId);
-      if (hold && hold.status === 'active' && now >= hold.expiresAt) {
+      if (hold && (hold.status === 'active' || hold.status === 'releasing') && now >= hold.expiresAt) {
         this._expireSingleHold(hold, now);
       }
     }

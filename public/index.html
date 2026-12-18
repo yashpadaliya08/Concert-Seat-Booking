@@ -1466,8 +1466,16 @@
             showAlert(friendlyErrorMessage(data, res), 'error');
             addLog(`Release failed: ${formatApiError(data, res)}`, 'err');
           } else {
-            showAlert(`Released ${data.hold.seatIds.join(', ')} back on sale.`);
-            addLog(`Released hold on ${data.hold.seatIds.join(', ')}`);
+            const graceSec = Math.max(1, Math.ceil((data.hold.expiresAt - Date.now() - state.serverOffsetMs) / 1000));
+            if (data.hold.status === 'releasing') {
+              showAlert(
+                `Cancelled hold for ${data.hold.seatIds.join(', ')}. Seats stay held for ${graceSec}s before returning on sale.`
+              );
+              addLog(`Cancelled hold on ${data.hold.seatIds.join(', ')} (${graceSec}s grace hold)`);
+            } else {
+              showAlert(`Released ${data.hold.seatIds.join(', ')} back on sale.`);
+              addLog(`Released hold on ${data.hold.seatIds.join(', ')}`);
+            }
             state.activeHold = null;
           }
         } catch (err) {

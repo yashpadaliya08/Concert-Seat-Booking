@@ -5,6 +5,7 @@ import { createApp } from './server.js';
 const bookingService = new BookingService({
   dbPath: DEFAULT_CONFIG.dbPath,
   holdTtlMs: DEFAULT_CONFIG.holdTtlMs,
+  cancelGraceMs: DEFAULT_CONFIG.cancelGraceMs,
   maxSeatsPerHold: DEFAULT_CONFIG.maxSeatsPerHold,
   paymentProcessingTimeoutMs: DEFAULT_CONFIG.paymentProcessingTimeoutMs,
 });

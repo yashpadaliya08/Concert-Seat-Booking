@@ -90,6 +90,7 @@ export class SqlitePersistence {
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(id) DO UPDATE SET
           status = excluded.status,
+          expires_at = excluded.expires_at,
           paying_started_at = excluded.paying_started_at,
           payment_id = excluded.payment_id
       `),
@@ -182,7 +183,7 @@ export class SqlitePersistence {
         paymentId: row.payment_id,
       };
       seatStore.holds.set(hold.id, hold);
-      if (hold.status === 'active' || hold.status === 'paying') {
+      if (hold.status === 'active' || hold.status === 'paying' || hold.status === 'releasing') {
         seatStore.activeHolds.set(hold.id, hold);
       }
     }

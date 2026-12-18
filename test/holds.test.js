@@ -142,6 +142,7 @@ describe('Holds: atomicity, validation, expiration, ownership & filtering', () =
     let now = 1_000_000;
     const service = new BookingService({
       holdTtlMs: 5_000,
+      cancelGraceMs: 0,
       clock: () => now,
     });
 
@@ -232,6 +233,7 @@ describe('Holds: atomicity, validation, expiration, ownership & filtering', () =
     const chargeGate = createDeferred();
     const service = new BookingService({
       holdTtlMs: 60_000,
+      cancelGraceMs: 0,
       paymentGateway: {
         async charge({ holdId, userId, amountCents }) {
           await chargeGate.promise;
@@ -383,5 +385,40 @@ describe('Holds: atomicity, validation, expiration, ownership & filtering', () =
     } finally {
       await app.close();
     }
+  });
+
+  it('keeps cancelled hold seats held for 15-second grace period before returning to available', async () => {
+    let now = 1_000_000;
+    const service = new BookingService({
+      holdTtlMs: 600_000,
+      clock: () => now,
+    });
+
+    const hold = service.createHold({ userId: 'alice', seatIds: ['A1', 'A2'] });
+    const cancelled = service.releaseHold({ holdId: hold.id, userId: 'alice' });
+
+    assert.equal(cancelled.status, 'releasing');
+    assert.equal(cancelled.expiresAt, now + 15_000);
+    assert.equal(service.getSummary().held, 2);
+
+    // Original owner cannot pay after cancelling
+    await assert.rejects(
+      () => service.payHold({ holdId: hold.id, userId: 'alice' }),
+      (err) => err.status === 409 && err.code === ERROR_CODES.HOLD_RELEASED
+    );
+
+    // Another user cannot grab the seat during the 15s grace window
+    now += 14_999;
+    assert.throws(
+      () => service.createHold({ userId: 'bob', seatIds: ['A1'] }),
+      (err) => err.status === 409 && err.code === ERROR_CODES.SEATS_UNAVAILABLE
+    );
+
+    // At 15.000s, seats become available again and hold transitions to 'released'
+    now += 1;
+    const bobHold = service.createHold({ userId: 'bob', seatIds: ['A1'] });
+    assert.equal(bobHold.userId, 'bob');
+    assert.equal(service.getHold(hold.id).status, 'released');
+    assert.equal(service.listSeats().seats.find((s) => s.id === 'A2').status, 'available');
   });
 });
