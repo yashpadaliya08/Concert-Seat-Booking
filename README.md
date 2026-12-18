@@ -1,6 +1,32 @@
 # Concert Seat Booking
 
-A zero-dependency Node.js (`>= 18`, SQLite persistence on Node `>= 22.5` via built-in `node:sqlite`) concert seat booking service that lets users view available seats, hold seats with automatic expiration, and pay safely under high concurrency—ensuring every seat is sold to **at most one person** and **nobody pays for a seat they do not get**.
+A zero-dependency Node.js (`>= 22.5`) concert seat booking service with built-in SQLite persistence, automatic hold expiration, and concurrency-safe payments—ensuring every seat is sold to **at most one person** and **nobody pays for a seat they do not get**.
+
+---
+
+## How to Run
+
+**Prerequisites:** Node.js `>= 22.5` (no `npm install` or external database required).
+
+```bash
+# 1. Run all 19 unit, concurrency, persistence, and 50k-seat scale tests
+node --test test/*.test.js
+
+# 2. Start the server (http://localhost:3000)
+node src/index.js
+```
+
+Open **http://localhost:3000** for the interactive seat-map UI, live SSE updates, and built-in **100-User Race Simulator**.
+
+### Configuration (Optional Environment Variables)
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `PORT` | `3000` | HTTP server port |
+| `DB_PATH` | `data/booking.db` | SQLite file path (`:memory:` to disable disk persistence) |
+| `HOLD_TTL_MS` | `600000` | Hold expiration duration (10 minutes) |
+| `CANCEL_GRACE_MS` | `15000` | Grace hold after cancelling before seats return to sale (15 seconds) |
+| `PAYMENT_TIMEOUT_MS` | `15000` | Max in-flight payment gateway timeout (15 seconds) |
 
 ---
 
@@ -17,40 +43,26 @@ A zero-dependency Node.js (`>= 18`, SQLite persistence on Node `>= 22.5` via bui
 
 ## How It Works
 
-* **Seat States:** `available` → `held` → `sold` (expired or released holds return to `available`).
-* **Hold States:** `active` → `paying` → `completed` | `expired` | `released` (default hold TTL: 10 minutes, configurable via `HOLD_TTL_MS`).
+* **Seat States:** `available` → `held` → `sold`
+* **Hold States:** `active` (10 min TTL) → `paying` → `completed` | `expired` | `releasing` (15s cancel grace) → `released`
 * **Key Guarantees:**
   * **All-or-nothing multi-seat holds:** Partial conflicts fail with `409 SEATS_UNAVAILABLE` and leave zero seats held.
-  * **Automatic expiration:** Checked lazily on every read/write and cleaned up in O(active holds) by a background sweeper.
+  * **Automatic expiration:** Checked lazily on every read/write and cleaned up in O(active holds) by a 1-second background sweeper.
   * **Payment safety:** Synchronous `active → paying` lock prevents double charges; `Idempotency-Key` prevents duplicate charges on retries; bounded gateway timeouts (`504`) and late settlements trigger automatic refunds (with failed refunds tracked for reconciliation).
-  * **SQLite persistence:** Seats, holds, payments, idempotency keys, and pending refund reconciliations are durably saved in `data/booking.db` (configurable via `DB_PATH`) using Node's built-in `node:sqlite` in WAL mode.
+  * **SQLite persistence:** Seats, holds, payments, idempotency keys, and pending reconciliations are durably saved in `data/booking.db` using Node's built-in `node:sqlite` in WAL mode.
 
 ---
-
-## Quick Start
-
-```bash
-# Run all 17 unit, concurrency, and 50,000-seat scale tests
-node --test test/*.test.js
-
-# Start the server (default: http://localhost:3000)
-node src/index.js
-```
-
-Open **http://localhost:3000** for the interactive seat map UI and built-in 100-user race simulator.
-
-### Configuration (Environment Variables)
 
 ## API Endpoints
 
 | Method | Endpoint | Description |
 | --- | --- | --- |
 | `GET` | `/health` | Health status and service metrics |
-| `GET` | `/api/seats` | List seats (optional `?status=available\|held\|sold`, `section`, `limit`, `offset`) |
+| `GET` | `/api/seats` | List seats (`?status=available\|held\|sold`, `section`, `limit`, `offset`) |
 | `GET` | `/api/events` | Server-Sent Events (SSE) stream for live seat updates |
 | `POST` | `/api/holds` | Atomically hold seats: `{ "userId": "alice", "seatIds": ["A1", "A2"] }` |
 | `GET` | `/api/holds/:id` | Check hold status and expiration time |
-| `DELETE` | `/api/holds/:id` | Release an active hold early (`{ "userId": "alice" }`) |
+| `DELETE` | `/api/holds/:id` | Cancel an active hold (`{ "userId": "alice" }`, 15s grace hold) |
 | `POST` | `/api/payments` | Pay for a hold (`{ "holdId": "...", "userId": "alice" }`, optional `Idempotency-Key` header) |
 | `GET` | `/api/reconciliations` | List any failed auto-refunds pending reconciliation |
 
@@ -75,5 +87,5 @@ src/
     ├── middleware.js           # Request ID, JSON parsing, rate limiting, logging
     └── router.js               # REST routes & SSE /api/events
 public/index.html               # Interactive Red/White/Black seat-map UI
-test/                           # holds, payments, and concurrency/scale test suites
+test/                           # holds, payments, persistence & concurrency/scale tests
 ```
