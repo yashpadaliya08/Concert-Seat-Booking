@@ -18,7 +18,7 @@ A zero-dependency Node.js (`>= 18`) concert seat booking service that lets users
 ## How It Works
 
 * **Seat States:** `available` → `held` → `sold` (expired or released holds return to `available`).
-* **Hold States:** `active` → `paying` → `completed` | `expired` | `released`.
+* **Hold States:** `active` → `paying` → `completed` | `expired` | `released` (default hold TTL: 10 minutes, configurable via `HOLD_TTL_MS`).
 * **Key Guarantees:**
   * **All-or-nothing multi-seat holds:** Partial conflicts fail with `409 SEATS_UNAVAILABLE` and leave zero seats held.
   * **Automatic expiration:** Checked lazily on every read/write and cleaned up in O(active holds) by a background sweeper.
